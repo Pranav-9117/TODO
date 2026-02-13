@@ -14,7 +14,7 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingBottom: 20,
     alignItems: "center",
-    backgroundColor: "#c94b00"
+    backgroundColor: "black",
 
 
   },
