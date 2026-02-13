@@ -1,117 +1,177 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
-
-import React from 'react';
-import type {PropsWithChildren} from 'react';
+import React, { useState } from "react";
 import {
   SafeAreaView,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  useColorScheme,
   View,
-} from 'react-native';
+  Text,
+  StyleSheet,
+  FlatList,
+  TextInput,
+  Button,
+} from "react-native";
+import LinearGradient from "react-native-linear-gradient";
+import Header from "./components/Header";
+import AddButton from "./components/AddButton";
 
 import {
-  Colors,
-  DebugInstructions,
-  Header,
-  LearnMoreLinks,
-  ReloadInstructions,
-} from 'react-native/Libraries/NewAppScreen';
+  useGetAllTasksQuery,
+  useAddTaskMutation,
+  useUpdateTaskMutation,
+  useDeleteTaskMutation,
+  Todo,
+} from "./api/api";
 
-type SectionProps = PropsWithChildren<{
-  title: string;
-}>;
+const App = () => {
+  const { data: todos, isLoading } = useGetAllTasksQuery();
+  const [addTask] = useAddTaskMutation();
+  const [updateTask] = useUpdateTaskMutation();
+  const [deleteTask] = useDeleteTaskMutation();
 
-function Section({children, title}: SectionProps): JSX.Element {
-  const isDarkMode = useColorScheme() === 'dark';
-  return (
-    <View style={styles.sectionContainer}>
-      <Text
-        style={[
-          styles.sectionTitle,
-          {
-            color: isDarkMode ? Colors.white : Colors.black,
-          },
-        ]}>
-        {title}
-      </Text>
-      <Text
-        style={[
-          styles.sectionDescription,
-          {
-            color: isDarkMode ? Colors.light : Colors.dark,
-          },
-        ]}>
-        {children}
-      </Text>
-    </View>
-  );
-}
+  const [title, setTitle] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
 
-function App(): JSX.Element {
-  const isDarkMode = useColorScheme() === 'dark';
+  
+  const handleAddTaskPress = async () => {
+    if (!title.trim()) return;
 
-  const backgroundStyle = {
-    backgroundColor: isDarkMode ? Colors.darker : Colors.lighter,
+    try {
+      if (editingId) {
+        
+        await updateTask({
+          id: editingId,
+          title,
+          completed: false,
+        }).unwrap();
+        setEditingId(null);
+      } else {
+        
+        await addTask({
+          title,
+          completed: false,
+        }).unwrap();
+      }
+
+      setTitle("");
+    } catch (error) {
+      console.log("Error:", error);
+    }
+  };
+
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteTask(id).unwrap();
+    } catch (error) {
+      console.log("Error deleting task:", error);
+    }
+  };
+
+
+  const handleEdit = (item: Todo) => {
+    setTitle(item.title);
+    setEditingId(item.id);
   };
 
   return (
-    <SafeAreaView style={backgroundStyle}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={backgroundStyle.backgroundColor}
-      />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        style={backgroundStyle}>
-        <Header />
-        <View
-          style={{
-            backgroundColor: isDarkMode ? Colors.black : Colors.white,
-          }}>
-          <Section title="Step One">
-            Edit <Text style={styles.highlight}>App.tsx</Text> to change this
-            screen and then come back to see your edits.
-          </Section>
-          <Section title="See Your Changes">
-            <ReloadInstructions />
-          </Section>
-          <Section title="Debug">
-            <DebugInstructions />
-          </Section>
-          <Section title="Learn More">
-            Read the docs to discover what to do next:
-          </Section>
-          <LearnMoreLinks />
-        </View>
-      </ScrollView>
+    
+    <SafeAreaView style={styles.container}>
+      <LinearGradient
+      colors={["#ff9a00", "#c94b00", "#121212"]}
+
+      style={{ flex: 1 }}
+      >
+      <Header />
+
+      <View style={styles.content}>
+        <Text style={styles.sectionTitle}>My Tasks</Text>
+
+        <TextInput
+          placeholder="Enter task..."
+          value={title}
+          onChangeText={setTitle}
+          style={styles.input}
+        />
+
+        <AddButton
+          onClick={handleAddTaskPress}
+          name={editingId ? "Update Task" : "Add Task"}
+        />
+
+        {isLoading && <Text style={styles.loading}>Loading...</Text>}
+
+        <FlatList
+          data={todos}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ paddingBottom: 20 }}
+          renderItem={({ item }) => (
+            <View style={styles.taskItem}>
+              <Text style={styles.taskText}>{item.title}</Text>
+
+              <View style={styles.buttonRow}>
+                <Button
+                  title="Edit"
+                  onPress={() => handleEdit(item)}
+                />
+                <Button
+                  title="Delete"
+                  color="#d9534f"
+                  onPress={() => handleDelete(item.id)}
+                />
+              </View>
+            </View>
+          )}
+        />
+      </View>
+      </LinearGradient>
     </SafeAreaView>
   );
-}
+};
 
 const styles = StyleSheet.create({
-  sectionContainer: {
-    marginTop: 32,
-    paddingHorizontal: 24,
+  container: {
+    flex: 1,
+    backgroundColor: "#f2f4f7",
+  },
+  content: {
+    flex: 1,
+    padding: 20,
   },
   sectionTitle: {
-    fontSize: 24,
-    fontWeight: '600',
+    fontSize: 22,
+    marginBottom: 15,
+    fontWeight: "bold",
+    color: "#333",
   },
-  sectionDescription: {
-    marginTop: 8,
-    fontSize: 18,
-    fontWeight: '400',
+  input: {
+    backgroundColor: "white",
+    borderWidth: 1,
+    borderColor: "#ddd",
+    padding: 12,
+    marginBottom: 10,
+    borderRadius: 8,
   },
-  highlight: {
-    fontWeight: '700',
+  loading: {
+    marginVertical: 10,
+    color: "#555",
+  },
+  taskItem: {
+    padding: 15,
+    marginVertical: 6,
+    borderRadius: 10,
+    backgroundColor: "white",
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  taskText: {
+    marginBottom: 8,
+    fontWeight: "500",
+    fontSize: 15,
+    color: "#333",
+  },
+  buttonRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
 });
 
